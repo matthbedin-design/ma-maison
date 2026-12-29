@@ -2,7 +2,7 @@
 var pendingInvoiceFile = null;   // File sélectionné mais pas encore uploadé (upload différé à l'enregistrement)
 var removeInvoiceRequested = false;
 
-function openEntryModal(entryId){
+function openEntryModal(entryId, presetEquipmentId){
   editingEntryId = entryId;
   pendingInvoiceFile = null;
   removeInvoiceRequested = false;
@@ -42,6 +42,17 @@ function openEntryModal(entryId){
     '</div>';
   }
 
+  var equipmentSelectionHtml = '';
+  var equipments = getEquipments(activePropertyId);
+  if(equipments.length){
+    var currentEquipmentId = entry ? entryEquipmentId(activePropertyId, entry) : presetEquipmentId;
+    equipmentSelectionHtml = '<div class="field"><label>Équipement</label><select id="f-equipment">' +
+      '<option value="">Automatique selon le type / aucun</option>' +
+      equipments.map(function(q){
+        return '<option value="' + q.id + '"' + (q.id === currentEquipmentId ? ' selected' : '') + '>' + escapeHtml(q.name) + '</option>';
+      }).join('') + '</select></div>';
+  }
+
   var modal = document.getElementById('modal');
   var title = entry ? 'Modifier l\'intervention' : 'Nouvelle intervention';
   var dateVal = entry ? entry.date : todayLocalISO();
@@ -60,6 +71,7 @@ function openEntryModal(entryId){
 
   modal.innerHTML =
     '<h3>' + title + ' <button class="icon-btn" id="closeModalBtn" aria-label="Fermer">\u2715</button></h3>' +
+    equipmentSelectionHtml +
     typeSelectionHtml +
     '<div class="field"><label>Date</label><input type="date" id="f-date" value="' + dateVal + '"></div>' +
     '<div class="row2">' +
@@ -111,6 +123,12 @@ function openEntryModal(entryId){
       var nameEl = document.getElementById('invoiceFileName');
       if(nameEl) nameEl.textContent = 'La facture sera retirée à l\'enregistrement.';
     };
+  }
+
+  // Depuis la fiche d'un équipement : coche son type s'il n'en a qu'un.
+  var preset = !entry && presetEquipmentId ? getEquipment(activePropertyId, presetEquipmentId) : null;
+  if(preset && (preset.typeIds || []).length === 1){
+    Array.prototype.forEach.call(document.querySelectorAll('.f-type-multi'), function(cb){ cb.checked = cb.value === preset.typeIds[0]; });
   }
 
   if(!entry){
@@ -180,6 +198,9 @@ async function saveEntry(){
     if(!typeIds.length){ await showAlert('Merci de sélectionner au moins un type d\'intervention.'); return; }
   }
 
+  var equipmentEl = document.getElementById('f-equipment');
+  var equipmentId = (equipmentEl && equipmentEl.value) || null;
+
   var v = state.properties[activePropertyId];
   var now = new Date().toISOString();
   var list = state.entries[activePropertyId] || [];
@@ -212,6 +233,7 @@ async function saveEntry(){
     for(var i = 0; i < list.length; i++){
       if(list[i].id === editingEntryId){
         list[i].typeId = typeId;
+        list[i].equipmentId = equipmentId;
         list[i].date = date;
         list[i].notes = sharedNotes;
         list[i].cost = cost;
@@ -242,6 +264,7 @@ async function saveEntry(){
       var newEntry = {
         id: genId('e'),
         typeId: tId,
+        equipmentId: equipmentId || entryEquipmentId(activePropertyId, { typeId: tId }),
         date: date,
         notes: notesForThis,
         cost: cost,

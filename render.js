@@ -62,12 +62,7 @@ function renderDashboardContent(content){
 
   var summaries = propertyIds.map(function(id){
     var v = state.properties[id];
-    var enabled = v.enabledTypes || [];
-    var items = [];
-    enabled.forEach(function(typeId){
-      var st = computeStatus(id, typeId);
-      if(st && st.last) items.push(st);
-    });
+    var items = listDeadlines(id).filter(function(st){ return st.last; });
     var overdue = items.filter(function(s){ return s.isOverdue; });
     var warning = items.filter(function(s){ return s.isWarning && !s.isOverdue; });
     var worst = overdue.length ? 'overdue' : (warning.length ? 'warning' : 'ok');
@@ -279,6 +274,8 @@ function renderContent(){
   html += '</div></div>';
   html += '</div>'; // Fin property-header
 
+  html += renderEquipmentsSection(activePropertyId);
+
   // Section 1 : Échéances à venir (repliable — pratique sur mobile pour
   // atteindre l'historique sans tout dérouler)
   var isCollapsed = !!gaugesSectionCollapsed[activePropertyId];
@@ -292,30 +289,17 @@ function renderContent(){
   html += '</span></h2>';
   html += '<div id="gaugesBody" style="display:' + (isCollapsed ? 'none' : 'block') + ';">';
 
-  var enabled = v.enabledTypes || [];
-  // Ne garde que les types ayant une échéance réellement configurée (en mois),
-  // sauf si l'utilisateur a explicitement demandé à toujours afficher ce type
-  // (case "Toujours afficher" dans les réglages du bien).
-  var gaugeTypeIds = enabled.filter(function(typeId){
-    var cfg = getTypeConfig(v, typeId);
-    if(!cfg) return false;
-    var alwaysShow = !!(v.intervals && v.intervals[typeId] && v.intervals[typeId].alwaysShowGauge);
-    return alwaysShow || cfg.months != null;
+  // Ne garde que les échéances avec une périodicité, sauf case "Toujours afficher".
+  var deadlines = listDeadlines(activePropertyId).filter(function(st){
+    var alwaysShow = !!(v.intervals && v.intervals[st.cfg.id] && v.intervals[st.cfg.id].alwaysShowGauge);
+    return alwaysShow || st.cfg.months != null;
   });
-  // Tri alphabétique — plus facile à parcourir sur une longue liste de types.
-  gaugeTypeIds.sort(function(a, b){
-    var ta = state.types.filter(function(t){ return t.id === a; })[0];
-    var tb = state.types.filter(function(t){ return t.id === b; })[0];
-    return (ta ? ta.label : a).localeCompare(tb ? tb.label : b, 'fr');
-  });
+  deadlines.sort(function(a, b){ return a.cfg.label.localeCompare(b.cfg.label, 'fr'); });
 
-  if(!gaugeTypeIds.length){
+  if(!deadlines.length){
     html += '<div class="gauge-empty">Aucune échéance configurée pour ce bien. Renseigne une périodicité (mois) ou coche "Toujours afficher" dans les réglages du bien.</div>';
   } else {
-    gaugeTypeIds.forEach(function(typeId){
-      var st = computeStatus(activePropertyId, typeId);
-      if(!st) return;
-
+    deadlines.forEach(function(st){
       var hasThreshold = !!st.cfg.months;
       var barColor = 'var(--green)';
       if(st.isOverdue) barColor = 'var(--red)';
@@ -477,6 +461,8 @@ function renderContent(){
       html += '</div>';
       html += '<div class="history-main">';
       html += '<div class="history-type">' + escapeHtml(label) + '</div>';
+      var equipment = getEquipment(activePropertyId, entryEquipmentId(activePropertyId, entry));
+      if(equipment) html += '<div class="entry-sub-note">' + equipmentTemplate(equipment.kind).icon + ' ' + escapeHtml(equipment.name) + '</div>';
       if(entry.notes) html += '<div class="history-notes">' + escapeHtml(entry.notes) + '</div>';
       if(entry.provider){
         html += '<div class="history-notes">' + escapeHtml('🔧 ' + entry.provider) + '</div>';
@@ -501,6 +487,7 @@ function renderContent(){
   content.innerHTML = html;
 
   // Binding des événements dynamiques de la vue
+  bindEquipmentsSection(content);
   var addressInput = document.getElementById('p-address');
   if(addressInput){
     addressInput.onchange = async function(){

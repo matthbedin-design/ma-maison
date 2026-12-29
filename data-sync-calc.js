@@ -6,6 +6,7 @@ function makeProperty(name, color, enabledTypes){
     propertyType: 'Maison',
     color: color,
     documents: [],
+    equipments: [],
     enabledTypes: enabledTypes || DEFAULT_TYPES.map(function(t){ return t.id; }),
     intervals: {}
   };
@@ -89,6 +90,7 @@ function propertyRow(id, p, sortOrder){
     color: p.color || '',
     enabled_types: p.enabledTypes || [], intervals: p.intervals || {},
     documents: p.documents || [],
+    equipments: p.equipments || [],
     sort_order: sortOrder
   };
 }
@@ -104,6 +106,7 @@ function entryRow(id, propertyId, e){
     provider: e.provider || null,
     invoice_doc: e.invoiceDoc || null,
     batch_id: e.batchId || null,
+    equipment_id: e.equipmentId || null,
     created_at: e.createdAt || new Date().toISOString(),
     updated_at: e.updatedAt || null,
     session_id: e.sessionId || null,
@@ -474,7 +477,8 @@ async function loadState(){
         ownerId: row.owner_id,
         name: row.name, address: row.address || '', propertyType: row.property_type || 'Maison',
         color: row.color, enabledTypes: row.enabled_types || [],
-        intervals: row.intervals || {}, documents: row.documents || []
+        intervals: row.intervals || {}, documents: row.documents || [],
+        equipments: row.equipments || []
       };
       order.push(row.id);
     });
@@ -488,7 +492,8 @@ async function loadState(){
         provider: row.provider,
         invoiceDoc: row.invoice_doc, batchId: row.batch_id,
         createdAt: row.created_at, updatedAt: row.updated_at,
-        sessionId: row.session_id, createdBy: row.created_by
+        sessionId: row.session_id, createdBy: row.created_by,
+        equipmentId: row.equipment_id
       };
       if(!e.invoiceDoc) delete e.invoiceDoc;
       entries[row.property_id].push(e);
@@ -596,6 +601,7 @@ function normalizeState(){
   // intervention ajoutée à un property sans historique était poussée dans un tableau
   // temporaire jamais rattaché à `state` (donc ni affichée, ni synchronisée).
   Object.keys(state.properties).forEach(function(id){
+    if(!state.properties[id].equipments) state.properties[id].equipments = [];
     if(!state.entries[id]) state.entries[id] = [];
     if(!state.sessions[id]) state.sessions[id] = [];
     if(!state.plannedInterventions[id]) state.plannedInterventions[id] = [];
@@ -760,9 +766,11 @@ function getTypeConfig(property, typeId){
   };
 }
 
-function getLatestEntry(propertyId, typeId){
+function getLatestEntry(propertyId, typeId, equipmentId){
   var list = state.entries[propertyId] || [];
-  var filtered = list.filter(function(e){ return e.typeId === typeId; });
+  var filtered = list.filter(function(e){
+    return e.typeId === typeId && (!equipmentId || entryEquipmentId(propertyId, e) === equipmentId);
+  });
   if(!filtered.length) return null;
   filtered.sort(function(a,b){
     if(a.date !== b.date) return a.date < b.date ? 1 : -1;
@@ -771,15 +779,33 @@ function getLatestEntry(propertyId, typeId){
   return filtered[0];
 }
 
-function computeStatus(propertyId, typeId){
+// Sans equipmentId, pour un type porté par des équipements, renvoie le plus
+// urgent d'entre eux (utilisé par la fiche d'entretien).
+function computeStatus(propertyId, typeId, equipmentId){
   var p = state.properties[propertyId];
   if(!p) return null;
+  if(!equipmentId){
+    var covering = equipmentsForType(propertyId, typeId);
+    if(covering.length){
+      return mostUrgent(covering.map(function(q){ return computeStatus(propertyId, typeId, q.id); }).filter(Boolean));
+    }
+  }
   var cfg = getTypeConfig(p, typeId);
   if(!cfg) return null;
 
-  var last = getLatestEntry(propertyId, typeId);
+  var typeLabel = cfg.label;
+  var equipment = equipmentId ? getEquipment(propertyId, equipmentId) : null;
+  if(equipment){
+    var custom = equipment.intervals && equipment.intervals[typeId];
+    if(custom && custom.months !== undefined) cfg.months = custom.months;
+    cfg.label = typeLabel + ' — ' + equipment.name;
+  }
+
+  var last = getLatestEntry(propertyId, typeId, equipmentId);
 
   var result = {
+    typeLabel: typeLabel,
+    equipmentId: equipmentId || null,
     cfg: cfg,
     last: last,
     pct: 0,
