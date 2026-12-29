@@ -207,30 +207,32 @@ function buildSyncOps(){
 // Instantané enrichi : on garde aussi les "rows" telles qu'envoyées à Supabase
 // (et pas seulement les objets d'état) pour pouvoir comparer à l'identique au
 // prochain appel, sort_order et champs dérivés inclus.
+function copyRow(row){ return JSON.parse(JSON.stringify(row)); }
+
 function refreshLastSynced(){
   var snap = snapshotCurrent();
   snap._propertyRows = {};
   var order = (state.order && state.order.length) ? state.order : Object.keys(state.properties || {});
   order.forEach(function(id, idx){
     var v = state.properties[id];
-    if(v) snap._propertyRows[id] = propertyRow(id, v, idx);
+    if(v) snap._propertyRows[id] = copyRow(propertyRow(id, v, idx));
   });
   snap._entryRows = {};
   Object.keys(state.entries || {}).forEach(function(propertyId){
     (state.entries[propertyId] || []).forEach(function(e){
-      snap._entryRows[e.id] = entryRow(e.id, propertyId, e);
+      snap._entryRows[e.id] = copyRow(entryRow(e.id, propertyId, e));
     });
   });
   snap._sessionRows = {};
   Object.keys(state.sessions || {}).forEach(function(propertyId){
     (state.sessions[propertyId] || []).forEach(function(s){
-      snap._sessionRows[s.id] = sessionRow(s.id, propertyId, s);
+      snap._sessionRows[s.id] = copyRow(sessionRow(s.id, propertyId, s));
     });
   });
   snap._plannedRows = {};
   Object.keys(state.plannedInterventions || {}).forEach(function(propertyId){
     (state.plannedInterventions[propertyId] || []).forEach(function(p){
-      snap._plannedRows[p.id] = plannedRow(p.id, propertyId, p);
+      snap._plannedRows[p.id] = copyRow(plannedRow(p.id, propertyId, p));
     });
   });
   lastSynced = snap;

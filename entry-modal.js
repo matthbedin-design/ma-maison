@@ -44,7 +44,9 @@ function openEntryModal(entryId, presetEquipmentId){
 
   var equipmentSelectionHtml = '';
   var equipments = getEquipments(activePropertyId);
-  if(equipments.length){
+  if(!equipments.length){
+    equipmentSelectionHtml = '<div class="field"><label>Équipement</label><div class="field-hint">Aucun équipement pour ce bien : ajoute-le d\'abord dans la section « Équipements ».</div></div>';
+  } else {
     var currentEquipmentId = entry ? entryEquipmentId(activePropertyId, entry) : presetEquipmentId;
     equipmentSelectionHtml = '<div class="field"><label>Équipement</label><select id="f-equipment">' +
       '<option value="">Automatique selon le type / aucun</option>' +

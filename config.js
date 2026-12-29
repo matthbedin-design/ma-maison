@@ -106,7 +106,8 @@ function matchesHistoryFilters(entry, typeLabel, category){
 
 function hasActiveHistoryFilters(){
   return historyFilters.category !== 'all' || historyFilters.provider || historyFilters.search ||
-    historyFilters.invoiceOnly || historyFilters.dateFrom || historyFilters.dateTo;
+    historyFilters.invoiceOnly || historyFilters.dateFrom || historyFilters.dateTo ||
+    (historyFilters.equipment && historyFilters.equipment !== 'all');
 }
 
 function initCloud(){

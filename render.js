@@ -411,6 +411,7 @@ function renderContent(){
 
   if(entries.length){
     html += '<div class="hist-filters">';
+    html += equipmentFilterHtml(activePropertyId);
     html += '<select id="histFilterCategory">';
     html += '<option value="all"' + (historyFilters.category === 'all' ? ' selected' : '') + '>Toutes catégories</option>';
     HISTORY_CATEGORIES.forEach(function(c){
@@ -438,7 +439,7 @@ function renderContent(){
       var typeObjF = state.types.filter(function(t){ return t.id === entry.typeId; })[0];
       var labelF = typeObjF ? typeObjF.label : entry.typeId;
       var categoryF = typeObjF ? (typeObjF.category || 'autre') : 'autre';
-      return matchesHistoryFilters(entry, labelF, categoryF);
+      return matchesHistoryFilters(entry, labelF, categoryF) && matchesEquipmentFilter(activePropertyId, entry);
     });
 
     if(hasActiveHistoryFilters()){
@@ -533,6 +534,7 @@ function renderContent(){
     g.addEventListener('click', function(){
       var year = g.getAttribute('data-year');
       historyFilters.category = 'all';
+      historyFilters.equipment = 'all';
       historyFilters.provider = '';
       historyFilters.search = '';
       historyFilters.invoiceOnly = false;
@@ -553,6 +555,9 @@ function renderContent(){
 
   var histFilterCategory = document.getElementById('histFilterCategory');
   if(histFilterCategory) histFilterCategory.onchange = function(){ historyFilters.category = histFilterCategory.value; rerenderPreservingFocus(); };
+
+  var histFilterEquipment = document.getElementById('histFilterEquipment');
+  if(histFilterEquipment) histFilterEquipment.onchange = function(){ historyFilters.equipment = histFilterEquipment.value; rerenderPreservingFocus(); };
 
   var histFilterProvider = document.getElementById('histFilterProvider');
   if(histFilterProvider) histFilterProvider.oninput = debounce(function(){ historyFilters.provider = histFilterProvider.value; rerenderPreservingFocus(); }, 300);

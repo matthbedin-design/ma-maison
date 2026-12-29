@@ -9,7 +9,7 @@
 // récente est toujours servie quand le réseau est là, le cache ne sert que
 // de filet de sécurité hors-ligne. Incrémenter CACHE_NAME force le
 // remplacement du cache au prochain déploiement.
-var CACHE_NAME = 'maison-shell-v2';
+var CACHE_NAME = 'maison-shell-v3';
 
 var PRECACHE_URLS = [
   './',

@@ -32,8 +32,10 @@ function equipmentsForType(propertyId, typeId){
 
 // Équipement d'une intervention : celui choisi, sinon le seul qui suit ce type.
 function entryEquipmentId(propertyId, entry){
-  // Un rattachement à un équipement supprimé ne bascule pas sur un autre.
-  if(entry.equipmentId) return getEquipment(propertyId, entry.equipmentId) ? entry.equipmentId : null;
+  // 'aucun' : équipement supprimé, ne pas basculer sur un autre. Un identifiant
+  // inconnu (équipement jamais enregistré) repasse en rattachement automatique.
+  if(entry.equipmentId === 'aucun') return null;
+  if(entry.equipmentId && getEquipment(propertyId, entry.equipmentId)) return entry.equipmentId;
   var candidates = equipmentsForType(propertyId, entry.typeId);
   return candidates.length === 1 ? candidates[0].id : null;
 }
@@ -284,7 +286,7 @@ function openEquipmentForm(propertyId, equipmentId){
     // Si aucun autre équipement ne suit ce type, on libère l'intervention pour
     // qu'elle soit reprise par un équipement recréé plus tard.
     (state.entries[propertyId] || []).forEach(function(e){
-      if(e.equipmentId === q.id && !equipmentsForType(propertyId, e.typeId).length) e.equipmentId = null;
+      if(e.equipmentId === q.id) e.equipmentId = equipmentsForType(propertyId, e.typeId).length ? 'aucun' : null;
     });
     logEvent(propertyId, 'Équipement supprimé : ' + q.name);
     var saved = await persist();
@@ -292,4 +294,31 @@ function openEquipmentForm(propertyId, equipmentId){
     renderContent();
     await warnIfSaveFailed(saved);
   };
+}
+
+// ---- Filtre de l'historique par équipement ou type d'équipement ----
+function equipmentFilterHtml(propertyId){
+  var list = getEquipments(propertyId);
+  if(!list.length) return '';
+  var current = historyFilters.equipment || 'all';
+  function opt(value, label){
+    return '<option value="' + value + '"' + (current === value ? ' selected' : '') + '>' + escapeHtml(label) + '</option>';
+  }
+  var kinds = EQUIPMENT_TEMPLATES.filter(function(t){ return list.some(function(q){ return q.kind === t.kind; }); });
+  return '<select id="histFilterEquipment" aria-label="Filtrer par équipement">' + opt('all', 'Tous équipements') +
+    '<optgroup label="Équipement">' + list.map(function(q){ return opt(q.id, q.name); }).join('') + '</optgroup>' +
+    '<optgroup label="Type d\'équipement">' + kinds.map(function(t){ return opt('kind:' + t.kind, t.label); }).join('') + '</optgroup>' +
+    opt('none', 'Sans équipement') + '</select>';
+}
+
+function matchesEquipmentFilter(propertyId, entry){
+  var f = historyFilters.equipment || 'all';
+  if(f === 'all') return true;
+  var id = entryEquipmentId(propertyId, entry);
+  if(f === 'none') return !id;
+  if(f.indexOf('kind:') === 0){
+    var q = id && getEquipment(propertyId, id);
+    return !!q && q.kind === f.slice(5);
+  }
+  return id === f;
 }
